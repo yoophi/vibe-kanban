@@ -74,5 +74,6 @@ dotenv = "0.15"
 tempfile = "3"
 
 [features]
+embed-local-web = ["rust-embed/debug-embed"]
 default = []
 qa-mode = ["services/qa-mode", "executors/qa-mode"]

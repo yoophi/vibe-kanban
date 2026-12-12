@@ -173,7 +173,8 @@ fn main() {
             #[cfg(target_os = "linux")]
             linux_notifications::initialize(app.handle().clone());
 
-            if cfg!(debug_assertions) {
+            // A debug build with custom-protocol is a standalone desktop build.
+            if cfg!(debug_assertions) && tauri::is_dev() {
                 // Dev mode: frontend dev server (Vite) and backend are started
                 // externally. Use WebviewUrl::External so that macOS WKWebView
                 // renders with the same content scaling as the production build.
@@ -254,24 +255,26 @@ fn main() {
                 // mismatch on macOS, which makes NSOpenPanel (and other XPC
                 // services) return NULL and crash the app.
                 // See tauri-apps/tauri#13047.
-                let update_handle = app.handle().clone();
-                let pending_for_download = pending_for_setup.clone();
-                tauri::async_runtime::spawn(async move {
-                    run_periodic_update_checks(update_handle, pending_for_download).await;
-                });
-
-                // Listen for restart request from frontend (after update downloaded).
-                // Install the previously downloaded bytes *now*, then restart.
-                let restart_handle = app.handle().clone();
-                let pending_for_install = pending_for_setup.clone();
-                app.listen("restart-app", move |_| {
-                    let handle = restart_handle.clone();
-                    let pending = pending_for_install.clone();
+                if !cfg!(debug_assertions) {
+                    let update_handle = app.handle().clone();
+                    let pending_for_download = pending_for_setup.clone();
                     tauri::async_runtime::spawn(async move {
-                        install_pending_update(&handle, &pending).await;
-                        handle.restart();
+                        run_periodic_update_checks(update_handle, pending_for_download).await;
                     });
-                });
+
+                    // Listen for restart request from frontend (after update downloaded).
+                    // Install the previously downloaded bytes *now*, then restart.
+                    let restart_handle = app.handle().clone();
+                    let pending_for_install = pending_for_setup.clone();
+                    app.listen("restart-app", move |_| {
+                        let handle = restart_handle.clone();
+                        let pending = pending_for_install.clone();
+                        tauri::async_runtime::spawn(async move {
+                            install_pending_update(&handle, &pending).await;
+                            handle.restart();
+                        });
+                    });
+                }
             }
 
             Ok(())
