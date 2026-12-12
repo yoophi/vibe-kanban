@@ -7,6 +7,10 @@ edition = "2024"
 name = "vibe-kanban-tauri"
 path = "src/main.rs"
 
+# Bundle the web client for standalone debug builds as well as release builds.
+[features]
+custom-protocol = ["tauri/custom-protocol", "server/embed-local-web"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
